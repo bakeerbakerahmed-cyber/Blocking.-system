@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>نظام حضور فخم — مدرسين ومجموعات</title>
+<style>
+  :root{
+    --bg:#f7fbff; --card:#ffffff; --accent:#2563eb; --muted:#6b7280;
+    --success:#16a34a; --danger:#dc2626; --glass: rgba(255,255,255,0.8);
+    --radius:12px; --shadow: 0 10px 30px rgba(2,6,23,0.08);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;font-family:Inter,Tahoma,Arial,sans-serif;background:linear-gradient(180deg,#f0f6ff 0,#f7fbff 100%);
+    color:#0f172a;padding:18px;
+  }
+  .wrap{max-width:1200px;margin:0 auto;}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  h1{margin:0;color:var(--accent)}
+  .card{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin-bottom:12px}
+  .row{display:flex;gap:10px;align-items:center}
+  input[type="text"], input[type="password"], input[type="date"], input[type="tel"], select{
+    padding:10px;border-radius:10px;border:1px solid #e6eef8;min-width:160px;
+  }
+  button{padding:8px 12px;border-radius:10px;border:none;background:var(--accent);color:#fff;cursor:pointer}
+  button.ghost{background:transparent;color:var(--accent);border:1px solid rgba(37,99,235,0.12)}
+  button.danger{background:var(--danger)}
+  button.success{background:var(--success)}
+  .small{font-size:13px;color:var(--muted)}
+  .grid{display:grid;grid-template-columns:1fr 360px;gap:12px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;margin-top:12px}
+  th,td{padding:8px;text-align:center;border-bottom:1px solid #f1f5f9;font-size:14px}
+  th{background:#fbfdff}
+  .badge{display:inline-block;padding:6px 8px;border-radius:999px;font-size:13px}
+  .present{background:var(--success);color:white}
+  .absent{background:var(--danger);color:white}
+  .muted-badge{background:#f1f5f9;color:var(--muted)}
+  .actions button{margin:3px;padding:6px 8px;border-radius:8px;font-size:13px}
+  /* modal */
+  #modalRoot{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.45);z-index:90}
+  .modal{background:var(--card);padding:16px;border-radius:10px;width:min(900px,95%);max-height:85vh;overflow:auto}
+  .modal h3{margin-top:0}
+  .flex-col{display:flex;flex-direction:column;gap:8px}
+  .muted{color:var(--muted)}
+  .search{padding:10px;border-radius:10px;border:1px solid #e6eef8;width:100%}
+  .link-like{background:transparent;border:none;color:var(--accent);cursor:pointer}
+  footer{margin-top:14px;text-align:center;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>نظام حضور — سنترك</h1>
+    <div id="authArea" class="small"></div>
+  </header>
+
+  <!-- LOGIN / SIGNUP -->
+  <div id="authCard" class="card">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <input id="authEmail" type="text" placeholder="اسم المستخدم (مثال: ali)" />
+      <input id="authPass" type="password" placeholder="كلمة المرور" />
+      <button id="loginBtn">دخول</button>
+      <button id="signupBtn" class="ghost">تسجيل جديد</button>
+      <div class="small muted">ملاحظة: الحسابات محليًا (localStorage). لاحقًا نقدر نربط Firebase Auth.</div>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="app" style="display:none">
+    <div class="grid">
+      <main>
+        <div class="card row" style="justify-content:space-between;align-items:center">
+          <div>
+            <strong id="teacherWelcome">مرحباً</strong>
+            <div id="teacherInfo" class="small muted"></div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="globalSearch" class="search" placeholder="ابحث عن طالب أو مجموعة..." />
+            <button id="logoutBtn" class="ghost">تسجيل خروج</button>
+          </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="card">
+          <div style="display:flex;gap:8px;flex-wrap:wrap" id="tabs">
+            <button data-tab="dashboard" class="tabBtn">الرئيسية</button>
+            <button data-tab="groups" class="tabBtn">المجموعات</button>
+            <button data-tab="students" class="tabBtn">الطلاب</button>
+            <button data-tab="sessions" class="tabBtn">الجلسات</button>
+            <button data-tab="reports" class="tabBtn">تقارير / استيراد تصدير</button>
+          </div>
+        </div>
+
+        <!-- Dashboard -->
+        <div id="dashboard" class="card view">
+          <h2>لوحة الملخص</h2>
+          <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <div class="card" style="flex:1;min-width:200px">
+              <div class="small muted">إجمالي المجموعات</div>
+              <div id="statGroups" style="font-size:20px;font-weight:700">0</div>
+            </div>
+            <div class="card" style="flex:1;min-width:200px">
+              <div class="small muted">إجمالي الطلاب</div>
+              <div id="statStudents" style="font-size:20px;font-weight:700">0</div>
+            </div>
+            <div class="card" style="flex:1;min-width:200px">
+              <div class="small muted">جلسات هذا الأسبوع</div>
+              <div id="statSessions" style="font-size:20px;font-weight:700">0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Groups -->
+        <div id="groups" class="card view" style="display:none">
+          <h2>المجموعات</h2>
+          <div class="row" style="margin-bottom:8px">
+            <input id="newGroupName" placeholder="اسم المجموعة (مثال: المستوى الأول - صباحي)">
+            <button id="addGroupBtn">إضافة مجموعة</button>
+          </div>
+          <div id="groupsList"></div>
+        </div>
+
+        <!-- Students -->
+        <div id="students" class="card view" style="display:none">
+          <h2>الطلاب</h2>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+            <input id="studentName" placeholder="اسم الطالب">
+            <input id="studentPhone" placeholder="رقم الهاتف (اختياري)">
+            <input id="studentPhoto" placeholder="رابط صورة (اختياري)">
+            <select id="studentGroupSelect"><option value="">اختر مجموعة</option></select>
+            <button id="addStudentBtn">أضف طالب</button>
+          </div>
+          <div class="small muted">قائمة الطلاب (انقر على السجل لعرض التفاصيل أو التعديل)</div>
+          <table>
+            <thead><tr><th>الاسم</th><th>المجموعة</th><th>الهاتف</th><th>أدوات</th></tr></thead>
+            <tbody id="studentsTable"></tbody>
+          </table>
+        </div>
+
+        <!-- Sessions -->
+        <div id="sessions" class="card view" style="display:none">
+          <h2>جلسة حضور</h2>
+          <div class="row" style="margin-bottom:8px">
+            <select id="sessionGroupSelect"><option value="">اختر مجموعة</option></select>
+            <input id="sessionDate" type="date">
+            <button id="openSessionBtn">فتح جلسة</button>
+            <button id="markAllPresentBtn" class="success">جعل الجميع حاضر</button>
+            <button id="markAllAbsentBtn" class="danger">جعل الجميع غائب</button>
+          </div>
+          <div id="sessionArea"></div>
+        </div>
+
+        <!-- Reports -->
+        <div id="reports" class="card view" style="display:none">
+          <h2>تقارير / استيراد تصدير</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <button id="exportCSVBtn" class="ghost">تصدير CSV</button>
+            <button id="exportJSONBtn" class="ghost">تصدير JSON</button>
+            <label class="ghost" style="padding:8px;border-radius:8px;cursor:pointer">استيراد JSON
+              <input id="importFile" type="file" accept=".json" style="display:none">
+            </label>
+            <button id="repairBtn" class="ghost">محاولة إصلاح البيانات</button>
+            <button id="clearAllBtn" class="danger">مسح كل البيانات</button>
+          </div>
+          <div class="small muted">تصدير CSV ينتج ملفًا للشيتس/إكسل يحتوي حضور كل طالب حسب التاريخ.</div>
+        </div>
+      </main>
+
+      <!-- Sidebar -->
+      <aside>
+        <div class="card">
+          <div style="font-weight:700">الأدوات السريعة</div>
+          <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
+            <select id="quickStudentSelect"><option value="">اختيار طالب سريع</option></select>
+            <button id="viewStudentBtn" class="ghost">عرض سجل الطالب</button>
+            <button id="printSummaryBtn" class="ghost">طباعة ملخص المجموعة</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="font-weight:700">معلومات</div>
+          <div class="small muted" style="margin-top:8px">
+            النظام يعمل محليًا. لرفع للسيرفر أو مشاركة بين أجهزة استخدم Firebase/Backend لاحقًا.
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="small muted">تم الإنشاء — إصدار محلي تجريبي</footer>
+  </div>
+
+  <!-- modal root -->
+  <div id="modalRoot"></div>
+</div>
+
+<script>
+/* ===========================
+   نظام حضور — ملف واحد (JS)
+   =========================== */
+
+(function(){
+  // مفاتيح التخزين
+  const KEY_TEACHERS = 'att_teachers_v1';
+  const KEY_GROUPS = 'att_groups_v1';
+  const KEY_STUDENTS = 'att_students_v1';
+  const KEY_SESSIONS = 'att_sessions_v1'; // sessions store attendance per teacher
+
+  // DOM
+  const authCard = document.getElementById('authCard');
+  const authArea = document.getElementById('authArea');
+  const authEmail = document.getElementById('authEmail');
+  const authPass = document.getElementById('authPass');
+  const loginBtn = document.getElementById('loginBtn');
+  const signupBtn = document.getElementById('signupBtn');
+
+  const appDiv = document.getElementById('app');
+  const logoutBtn = document.getElementById('logoutBtn');
+  const teacherWelcome = document.getElementById('teacherWelcome');
+  const teacherInfo = document.getElementById('teacherInfo');
+  const globalSearch = document.getElementById('globalSearch');
+
+  const tabs = document.querySelectorAll('.tabBtn');
+
+  // Groups
+  const newGroupName = document.getElementById('newGroupName');
+  const addGroupBtn = document.getElementById('addGroupBtn');
+  const groupsList = document.getElementById('groupsList');
+
+  // Students
+  const studentName = document.getElementById('studentName');
+  const studentPhone = document.getElementById('studentPhone');
+  const studentPhoto = document.getElementById('studentPhoto');
+  const studentGroupSelect = document.getElementById('studentGroupSelect');
+  const addStudentBtn = document.getElementById('addStudentBtn');
+  const studentsTable = document.getElementById('studentsTable');
+
+  // Sessions
+  const sessionGroupSelect = document.getElementById('sessionGroupSelect');
+  const sessionDate = document.getElementById('sessionDate');
+  const openSessionBtn = document.getElementById('openSessionBtn');
+  const sessionArea = document.getElementById('sessionArea');
+  const markAllPresentBtn = document.getElementById('markAllPresentBtn');
+  const markAllAbsentBtn = document.getElementById('markAllAbsentBtn');
+
+  // Reports
+  const exportCSVBtn = document.getElementById('exportCSVBtn');
+  const exportJSONBtn = document.getElementById('exportJSONBtn');
+  const importFile = document.getElementById('importFile');
+  const repairBtn = document.getElementById('repairBtn');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+
+  // Sidebar quick
+  const quickStudentSelect = document.getElementById('quickStudentSelect');
+  const viewStudentBtn = document.getElementById('viewStudentBtn');
+  const printSummaryBtn = document.getElementById('printSummaryBtn');
+
+  // state
+  let teachers = load(KEY_TEACHERS, []);
+  let groups = load(KEY_GROUPS, []);
+  let students = load(KEY_STUDENTS, []);
+  let sessions = load(KEY_SESSIONS, []);
+  let currentTeacher = null;
+
+  // helpers
+  function saveAll(){
+    save(KEY_TEACHERS, teachers);
+    save(KEY_GROUPS, groups);
+    save(KEY_STUDENTS, students);
+    save(KEY_SESSIONS, sessions);
+  }
+  function save(key, v){ localStorage.setItem(key, JSON.stringify(v)); }
+  function load(key, fallback){ try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch(e){ return fallback; } }
+
+  function uid(){
+    if(window.crypto && crypto.randomUUID) try { return crypto.randomUUID(); } catch(e){}
+    return 'id_' + Date.now().toString(36) + Math.floor(Math.random()*10000).toString(36);
+  }
+
+  function findTeacherByName(name){ return teachers.find(t => t.username === name); }
+
+  // auth
+  loginBtn.addEventListener('click', ()=>{
+    const name = (authEmail.value || '').trim();
+    const pass = (authPass.value || '').trim();
+    if(!name || !pass) return alert('اكتب اسم المستخدم وكلمة المرور');
+    const t = findTeacherByName(name);
+    if(!t || t.pass !== pass) return alert('خطأ في اسم المستخدم أو كلمة المرور');
+    currentTeacher = t;
+    onLogin();
+  });
+
+  signupBtn.addEventListener('click', ()=>{
+    const name = (authEmail.value || '').trim();
+    const pass = (authPass.value || '').trim();
+    if(!name || !pass) return alert('اكتب اسم مستخدم وكلمة مرور للتسجيل');
+    if(findTeacherByName(name)) return alert('هذا الاسم مستخدم بالفعل');
+    const id = uid();
+    teachers.push({ id, username: name, pass, createdAt: new Date().toISOString() });
+    save(KEY_TEACHERS, teachers);
+    alert('تم التسجيل — يمكنك الآن تسجيل الدخول');
+  });
+
+  function onLogin(){
+    authCard.style.display = 'none';
+    appDiv.style.display = 'block';
+    authArea.innerHTML = `<span>مسجل الدخول كـ <strong>${currentTeacher.username}</strong></span>`;
+    teacherWelcome.textContent = `مرحباً ${currentTeacher.username}`;
+    teacherInfo.textContent = `ID: ${currentTeacher.id}`;
+    renderAll();
+  }
+
+  logoutBtn.addEventListener('click', ()=>{
+    if(!confirm('تسجيل خروج؟')) return;
+    currentTeacher = null;
+    authCard.style.display = 'block';
+    appDiv.style.display = 'none';
+    authArea.innerHTML = '';
+  });
+
+  // tabs
+  tabs.forEach(b=>{
+    b.addEventListener('click', ()=> {
+      const tab = b.getAttribute('data-tab');
+      document.querySelectorAll('.view').forEach(v=>v.style.display='none');
+      document.getElementById(tab).style.display = 'block';
+      // active style
+      tabs.forEach(x=>x.classList.remove('ghost'));
+      b.classList.add('ghost');
+    });
+  });
+  // default active
+  document.querySelector('.tabBtn[data-tab="dashboard"]').click();
+
+  // Render all
+  function renderAll(){
+    renderStats();
+    renderGroups();
+    renderStudents();
+    renderGroupSelects();
+    renderQuick();
+  }
+
+  function renderStats(){
+    const myGroups = groups.filter(g => g.teacherId === currentTeacher.id);
+    const myStudents = students.filter(s => s.teacherId === currentTeacher.id);
+    const mySessions = sessions.filter(s => s.teacherId === currentTeacher.id);
+    document.getElementById('statGroups').textContent = myGroups.length;
+    document.getElementById('statStudents').textContent = myStudents.length;
+    document.getElementById('statSessions').textContent = mySessions.filter(s=>{
+      const d = new Date(s.date); const now = new Date();
+      const diff = Math.abs(now - d);
+      return diff < (7*24*60*60*1000);
+    }).length;
+  }
+
+  // Groups CRUD
+  addGroupBtn.addEventListener('click', ()=>{
+    const name = (newGroupName.value || '').trim();
+    if(!name) return alert('اكتب اسم المجموعة');
+    groups.push({ id: uid(), name, teacherId: currentTeacher.id, createdAt: new Date().toISOString() });
+    save(KEY_GROUPS, groups); newGroupName.value=''; renderGroups(); renderGroupSelects(); renderStats();
+  });
+
+  function renderGroups(){
+    const list = groups.filter(g => g.teacherId === currentTeacher.id);
+    groupsList.innerHTML = '';
+    list.forEach(g => {
+      const div = document.createElement('div');
+      div.style.display='flex'; div.style.justifyContent='space-between'; div.style.alignItems='center';
+      div.style.padding='8px 6px'; div.style.borderBottom='1px solid #f1f5f9';
+      div.innerHTML = `<div><strong>${escapeHtml(g.name)}</strong><div class="small muted">#${g.id}</div></div>
+        <div>
+          <button class="ghost" data-action="edit" data-id="${g.id}">تعديل</button>
+          <button class="danger" data-action="del" data-id="${g.id}">حذف</button>
+        </div>`;
+      groupsList.appendChild(div);
+    });
+    // attach events
+    groupsList.querySelectorAll('button').forEach(btn=>{
+      btn.addEventListener('click', (e)=>{
+        const id = btn.getAttribute('data-id');
+        const action = btn.getAttribute('data-action');
+        if(action === 'edit'){
+          const g = groups.find(x=>x.id===id);
+          const val = prompt('تعديل اسم المجموعة', g.name);
+          if(val) { g.name = val; save(KEY_GROUPS, groups); renderGroups(); renderGroupSelects(); renderStudents(); }
+        } else if(action === 'del'){
+          if(!confirm('حذف المجموعة سيحذف ارتباط الطلاب بهذه المجموعة. موافق؟')) return;
+          // remove group and unlink students
+          groups = groups.filter(x=>x.id!==id);
+          students.forEach(s => { if(s.groupId === id) s.groupId = ''; });
+          saveAll(); renderAll();
+        }
+      });
+    });
+  }
+
+  // Students CRUD
+  addStudentBtn.addEventListener('click', ()=>{
+    const name = (studentName.value || '').trim();
+    const phone = (studentPhone.value || '').trim();
+    const photo = (studentPhoto.value || '').trim();
+    const groupId = (studentGroupSelect.value || '').trim();
+    if(!name) return alert('اكتب اسم الطالب');
+    students.push({ id: uid(), teacherId: currentTeacher.id, name, phone, photo, groupId, createdAt: new Date().toISOString() });
+    save(KEY_STUDENTS, students); studentName.value=''; studentPhone.value=''; studentPhoto.value=''; renderStudents(); renderQuick(); renderStats();
+  });
+
+  function renderStudents(filter=''){
+    const list = students.filter(s => s.teacherId === currentTeacher.id);
+    const tbody = studentsTable; tbody.innerHTML='';
+    const q = (filter || globalSearch.value || '').trim().toLowerCase();
+    list.forEach(s=>{
+      if(q && !(s.name.toLowerCase().includes(q) || (s.phone||'').includes(q))) return;
+      const tr = document.createElement('tr');
+      const group = groups.find(g=>g.id===s.groupId);
+      tr.innerHTML = `<td style="text-align:left;padding-left:16px">${escapeHtml(s.name)} ${s.photo?('<img src="'+escapeHtml(s.photo)+'" alt="" style="width:30px;height:30px;border-radius:50%;vertical-align:middle;margin-left:8px">'):''}</td>
+        <td>${escapeHtml(group ? group.name : '—')}</td>
+        <td>${escapeHtml(s.phone||'-')}</td>
+        <td class="actions">
+          <button class="ghost" data-action="view" data-id="${s.id}">عرض</button>
+          <button data-action="edit" data-id="${s.id}" class="ghost">تعديل</button>
+          <button data-action="del" data-id="${s.id}" class="danger">حذف</button>
+        </td>`;
+      tbody.appendChild(tr);
+    });
+    // attach events
+    tbody.querySelectorAll('button').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const id = btn.getAttribute('data-id');
+        const action = btn.getAttribute('data-action');
+        const s = students.find(x=>x.id===id);
+        if(action==='view') showStudentModal(s);
+        else if(action==='edit'){
+          const newName = prompt('اسم الطالب', s.name);
+          if(newName) { s.name = newName; const newPhone = prompt('هاتف (اتركه فارغاً إذا لا)', s.phone||''); s.phone = newPhone; const newPhoto = prompt('رابط صورة (اختياري)', s.photo||''); s.photo = newPhoto; save(KEY_STUDENTS, students); renderStudents(); renderQuick(); }
+        } else if(action==='del'){
+          if(confirm('حذف الطالب نهائياً؟')){ students = students.filter(x=>x.id!==id); // also remove attendance entries for this student
+            sessions.forEach(sess => { if(sess.attendance && sess.attendance[id]!==undefined) delete sess.attendance[id]; });
+            saveAll(); renderAll();
+          }
+        }
+      });
+    });
+  }
+
+  // sessions
+  openSessionBtn.addEventListener('click', ()=>{
+    const gid = sessionGroupSelect.value;
+    const date = sessionDate.value;
+    if(!gid) return alert('اختر مجموعة');
+    if(!date) return alert('اختر تاريخ');
+    // find or create session
+    let sess = sessions.find(s => s.teacherId === currentTeacher.id && s.groupId === gid && s.date === date);
+    if(!sess){
+      sess = { id: uid(), teacherId: currentTeacher.id, groupId: gid, date, createdAt: new Date().toISOString(), attendance: {} };
+      // default absent for students in group
+      const groupStudents = students.filter(st => st.teacherId===currentTeacher.id && st.groupId===gid);
+      groupStudents.forEach(st => { sess.attendance[st.id] = 'absent'; });
+      sessions.push(sess); save(KEY_SESSIONS, sessions);
+    }
+    renderSession(sess);
+  });
+
+  function renderSession(sess){
+    sessionArea.innerHTML = '';
+    const group = groups.find(g=>g.id===sess.groupId);
+    const header = document.createElement('div');
+    header.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
+      <div><strong>مجموعة: ${escapeHtml(group ? group.name : '')}</strong><div class="small muted">التاريخ: ${sess.date}</div></div>
+      <div>
+        <button class="success" id="saveSessionBtn">حفظ الجلسة</button>
+      </div>
+    </div>`;
+    sessionArea.appendChild(header);
+    const table = document.createElement('table');
+    table.innerHTML = `<thead><tr><th>اسم</th><th>حالة</th><th>أدوات</th></tr></thead>`;
+    const tbody = document.createElement('tbody');
+    const groupStudents = students.filter(st => st.teacherId===currentTeacher.id && st.groupId===sess.groupId);
+    groupStudents.forEach(st => {
+      const state = sess.attendance[st.id] || 'absent';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td style="text-align:left;padding-left:12px">${escapeHtml(st.name)}</td>
+        <td><span class="${state==='present'?'badge present':'badge absent'}">${state==='present'?'حاضر':'غائب'}</span></td>
+        <td>
+          <button class="ghost" data-act="toggle" data-id="${st.id}">${state==='present'?'اجعل غائب':'اجعل حاضر'}</button>
+          <button class="ghost" data-act="history" data-id="${st.id}">سجل</button>
+        </td>`;
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    sessionArea.appendChild(table);
+
+    // events
+    sessionArea.querySelectorAll('button').forEach(b=>{
+      b.addEventListener('click', ()=>{
+        const act = b.getAttribute('data-act');
+        const sid = b.getAttribute('data-id');
+        if(act === 'toggle'){
+          sess.attendance[sid] = sess.attendance[sid] === 'present' ? 'absent' : 'present';
+          save(KEY_SESSIONS, sessions); renderSession(sess);
+        } else if(act === 'history'){
+          showStudentHistoryModal(sid);
+        }
+      });
+    });
+
+    document.getElementById('saveSessionBtn').addEventListener('click', ()=>{
+      // save sessions array already mutated
+      save(KEY_SESSIONS, sessions);
+      alert('تم حفظ الجلسة');
+      renderAll();
+    });
+
+    markAllPresentBtn.onclick = ()=> { groupStudents.forEach(st=> sess.attendance[st.id] = 'present'); save(KEY_SESSIONS, sessions); renderSession(sess); };
+    markAllAbsentBtn.onclick = ()=> { groupStudents.forEach(st=> sess.attendance[st.id] = 'absent'); save(KEY_SESSIONS, sessions); renderSession(sess); };
+  }
+
+  // Reports
+  exportCSVBtn.addEventListener('click', ()=> {
+    // CSV: name, group, date, state
+    const mySessions = sessions.filter(s => s.teacherId === currentTeacher.id);
+    let csv = 'الاسم,المجموعة,التاريخ,الحالة\\n';
+    mySessions.forEach(s => {
+      const group = groups.find(g=>g.id===s.groupId);
+      Object.keys(s.attendance || {}).forEach(stId => {
+        const st = students.find(x=>x.id===stId);
+        if(!st) return;
+        csv += `"${(st.name||'').replace(/"/g,'""')}",` + `"${(group?group.name:'').replace(/"/g,'""')}",` + `${s.date},${s.attendance[stId]==='present'?'حاضر':'غائب'}\\n`;
+      });
+    });
+    downloadFile('attendance.csv', csv, 'text/csv');
+  });
+
+  exportJSONBtn.addEventListener('click', ()=> {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      teachers, groups, students, sessions
+    };
+    downloadFile('attendance.json', JSON.stringify(payload, null, 2), 'application/json');
+  });
+
+  importFile.addEventListener('change', (e)=>{
+    const f = e.target.files && e.target.files[0];
+    if(!f) return;
+    const reader = new FileReader();
+    reader.onload = (ev)=>{
+      try{
+        const data = JSON.parse(ev.target.result);
+        if(confirm('هل تريد استبدال البيانات الحالية بالبيانات المستوردة؟ اضغط OK للاستبدال، Cancel للدمج.')){
+          teachers = data.teachers || [];
+          groups = data.groups || [];
+          students = data.students || [];
+          sessions = data.sessions || [];
+        } else {
+          // merge: naive add missing by id
+          (data.teachers||[]).forEach(x=>{ if(!teachers.some(t=>t.id===x.id)) teachers.push(x); });
+          (data.groups||[]).forEach(x=>{ if(!groups.some(g=>g.id===x.id)) groups.push(x); });
+          (data.students||[]).forEach(x=>{ if(!students.some(s=>s.id===x.id)) students.push(x); });
+          (data.sessions||[]).forEach(x=>{ if(!sessions.some(s=>s.id===x.id)) sessions.push(x); });
+        }
+        saveAll(); renderAll(); alert('تم الاستيراد');
+      }catch(err){ alert('فشل قراءة الملف: ' + err.message); }
+    };
+    reader.readAsText(f);
+    e.target.value = '';
+  });
+
+  repairBtn.addEventListener('click', ()=> {
+    // very small heuristic: ensure all students/groups/sessions have ids and teacherId set (if possible)
+    let created = 0;
+    students.forEach(s=>{ if(!s.id){ s.id = uid(); created++; } if(!s.teacherId) s.teacherId = currentTeacher.id; });
+    groups.forEach(g=>{ if(!g.id){ g.id = uid(); created++; } if(!g.teacherId) g.teacherId = currentTeacher.id; });
+    sessions.forEach(sess=>{ if(!sess.id) sess.id = uid(); if(!sess.teacherId) sess.teacherId = currentTeacher.id; });
+    saveAll(); renderAll();
+    alert('انتهى الإصلاح — كُتب ' + created + ' معرفات جديدة إن لزم');
+  });
+
+  clearAllBtn.addEventListener('click', ()=>{
+    if(!confirm('مسح كامل للبيانات (كل المدرسين، المجموعات، الطلاب، الجلسات)؟')) return;
+    localStorage.removeItem(KEY_TEACHERS); localStorage.removeItem(KEY_GROUPS);
+    localStorage.removeItem(KEY_STUDENTS); localStorage.removeItem(KEY_SESSIONS);
+    teachers = []; groups = []; students = []; sessions = []; currentTeacher = null;
+    alert('تم المسح — سيتم إعادة تحميل الصفحة'); location.reload();
+  });
+
+  // Quick sidebar
+  function renderQuick(){
+    const myStudents = students.filter(s=>s.teacherId===currentTeacher.id);
+    quickStudentSelect.innerHTML = '<option value="">اختيار طالب سريع</option>';
+    studentGroupSelect.innerHTML = '<option value="">اختر مجموعة</option>';
+    studentGroupSelect.innerHTML += groups.filter(g=>g.teacherId===currentTeacher.id).map(g=>`<option value="${g.id}">${escapeHtml(g.name)}</option>`).join('');
+    sessionGroupSelect.innerHTML = '<option value="">اختر مجموعة</option>' + groups.filter(g=>g.teacherId===currentTeacher.id).map(g=>`<option value="${g.id}">${escapeHtml(g.name)}</option>`).join('');
+    globalSearch.value = '';
+    quickStudentSelect.innerHTML += myStudents.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+    // student table
+    renderStudents();
+  }
+
+  viewStudentBtn.addEventListener('click', ()=>{
+    const id = quickStudentSelect.value;
+    if(!id) return alert('اختر طالباً');
+    const st = students.find(s=>s.id===id);
+    showStudentModal(st);
+  });
+
+  printSummaryBtn.addEventListener('click', ()=>{
+    const gid = sessionGroupSelect.value;
+    if(!gid) return alert('اختر مجموعة للطباعة');
+    printGroupSummary(gid);
+  });
+
+  // Student modal & history
+  function showStudentModal(st){
+    const group = groups.find(g=>g.id===st.groupId);
+    const html = `<div class="modal">
+      <h3>ملف الطالب — ${escapeHtml(st.name)}</h3>
+      <div class="small muted">المجموعة: ${escapeHtml(group?group.name:'-')}</div>
+      <div class="small muted">الهاتف: ${escapeHtml(st.phone||'-')}</div>
+      ${st.photo?`<div style="margin-top:8px"><img src="${escapeHtml(st.photo)}" style="width:100px;height:100px;border-radius:8px"></div>`:''}
+      <div style="margin-top:12px">
+        <button id="viewHistoryBtn" class="ghost">عرض سجل الحضور</button>
+        <button id="closeModalBtn" class="ghost">إغلاق</button>
+      </div>
+    </div>`;
+    showModal(html);
+    document.getElementById('viewHistoryBtn').addEventListener('click', ()=>{ closeModal(); showStudentHistoryModal(st.id); });
+    document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+  }
+
+  function showStudentHistoryModal(studentId){
+    const st = students.find(s=>s.id===studentId);
+    let rows = '';
+    const mySessions = sessions.filter(sess => sess.teacherId===currentTeacher.id).sort((a,b)=> a.date.localeCompare(b.date));
+    mySessions.forEach(sess => {
+      const state = (sess.attendance && sess.attendance[studentId]) || 'absent';
+      rows += `<tr><td>${escapeHtml(sess.date)}</td><td>${escapeHtml((groups.find(g=>g.id===sess.groupId)||{}).name||'-')}</td><td>${state==='present'?'حاضر':'غائب'}</td></tr>`;
+    });
+    const html = `<div class="modal"><h3>سجل الحضور — ${escapeHtml(st.name)}</h3>
+      <table style="width:100%;border-collapse:collapse"><thead><tr><th>التاريخ</th><th>المجموعة</th><th>الحالة</th></tr></thead><tbody>${rows||'<tr><td colspan="3">لا توجد سجلات</td></tr>'}</tbody></table>
+      <div style="margin-top:12px"><button id="closeHist" class="ghost">إغلاق</button></div></div>`;
+    showModal(html);
+    document.getElementById('closeHist').addEventListener('click', closeModal);
+  }
+
+  // print group summary
+  function printGroupSummary(gid){
+    const group = groups.find(g=>g.id===gid);
+    const groupStudents = students.filter(s=>s.groupId===gid);
+    let html = `<h2>ملخص المجموعة: ${escapeHtml(group.name)}</h2><table border="1" style="border-collapse:collapse;width:100%"><thead><tr><th>اسم</th><th>حاضر</th><th>غائب</th><th>نسبة حضور</th></tr></thead><tbody>`;
+    groupStudents.forEach(st=>{
+      let present = 0, absent = 0;
+      sessions.filter(sess=>sess.groupId===gid).forEach(sess=>{
+        const state = (sess.attendance && sess.attendance[st.id]) || 'absent';
+        if(state==='present') present++; else absent++;
+      });
+      const total = present + absent || 1;
+      const pct = Math.round((present/total)*100);
+      html += `<tr><td>${escapeHtml(st.name)}</td><td>${present}</td><td>${absent}</td><td>${pct}%</td></tr>`;
+    });
+    html += `</tbody></table>`;
+    const w = window.open('', '_blank');
+    w.document.write(html);
+    w.print();
+  }
+
+  // utilities
+  function showModal(html){
+    const root = document.getElementById('modalRoot');
+    root.style.display = 'flex';
+    root.innerHTML = html + `<div style="position:absolute;top:16px;left:16px"><button onclick="closeModal()" class="ghost">إغلاق</button></div>`;
+  }
+  window.closeModal = function(){ const root = document.getElementById('modalRoot'); root.style.display='none'; root.innerHTML=''; };
+
+  function escapeHtml(str=''){ return (''+str).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+  // render group selects
+  function renderGroupSelects(){
+    const myGroups = groups.filter(g=>g.teacherId===currentTeacher.id);
+    studentGroupSelect.innerHTML = `<option value="">اختر مجموعة</option>${myGroups.map(g=>`<option value="${g.id}">${escapeHtml(g.name)}</option>`).join('')}`;
+    sessionGroupSelect.innerHTML = `<option value="">اختر مجموعة</option>${myGroups.map(g=>`<option value="${g.id}">${escapeHtml(g.name)}</option>`).join('')}`;
+    quickStudentSelect.innerHTML = `<option value="">اختيار طالب سريع</option>` + students.filter(s=>s.teacherId===currentTeacher.id).map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+  }
+
+  // quick rendering
+  function renderQuick(){ renderGroupSelects(); }
+
+  // search handler
+  globalSearch.addEventListener('input', ()=>{ renderStudents(); });
+
+  // download helper
+  function downloadFile(filename, content, type){
+    const blob = new Blob([content], { type: type || 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  // small init: if no teachers, create demo teacher
+  if(teachers.length === 0){
+    const id = uid(); teachers.push({ id, username: 'admin', pass: '1234', createdAt: new Date().toISOString() });
+    save(KEY_TEACHERS, teachers);
+  }
+
+  // after login rendering
+  function renderGroupSelects(){ /* defined earlier but redeclare for linter safety */ }
+  // ensure current teacher for page load? we keep on auth
+  // Bind sidebar buttons already above
+  renderAll();
+
+  // global functions to avoid closure issues when called from elements (not recommended but safer)
+  window.showStudentModal = showStudentModal;
+  window.showStudentHistoryModal = showStudentHistoryModal;
+
+  // initial: show auth card (app hidden) — already by default
+  // when user logs in, onLogin() called
+
+})();
+</script>
+</body>
+</html>
